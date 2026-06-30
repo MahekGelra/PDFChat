@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+.env
+vectorstore/
+temp_*.pdf
+.DS_Store

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PDFChat</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 780px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+    }
+
+    .header h1 span { color: #7c6af7; }
+
+    #reset-btn {
+      background: transparent;
+      border: 1px solid #333;
+      color: #888;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+    }
+
+    #reset-btn:hover { border-color: #7c6af7; color: #7c6af7; }
+
+    /* ── Upload Screen ── */
+    #upload-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .upload-box {
+      border: 2px dashed #333;
+      border-radius: 16px;
+      padding: 60px 80px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .upload-box:hover { border-color: #7c6af7; }
+    .upload-box.dragover { border-color: #7c6af7; background: #1a1a2e; }
+
+    .upload-box p { color: #666; font-size: 0.9rem; margin-top: 8px; }
+    .upload-box .icon { font-size: 3rem; margin-bottom: 12px; }
+
+    #file-input { display: none; }
+
+    #upload-btn {
+      background: #7c6af7;
+      color: white;
+      border: none;
+      padding: 12px 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+
+    #upload-btn:hover { background: #6a58e0; }
+    #upload-btn:disabled { background: #444; cursor: not-allowed; }
+
+    #upload-status {
+      color: #888;
+      font-size: 0.85rem;
+      min-height: 20px;
+      text-align: center;
+    }
+
+    /* ── Chat Screen ── */
+    #chat-screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pdf-badge {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.82rem;
+      color: #888;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pdf-badge span { color: #7c6af7; font-weight: 600; }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
+    }
+
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 90%;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.ai   { align-self: flex-start; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .user .avatar { background: #7c6af7; color: white; }
+    .ai   .avatar { background: #1e1e1e; color: #7c6af7; border: 1px solid #333; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .user .bubble { background: #7c6af7; color: white; border-radius: 12px 4px 12px 12px; }
+    .ai   .bubble { background: #1a1a1a; color: #e0e0e0; border-radius: 4px 12px 12px 12px; border: 1px solid #2a2a2a; }
+
+    .typing .bubble { color: #555; font-style: italic; }
+
+    /* ── Input Bar ── */
+    .input-bar {
+      display: flex;
+      gap: 10px;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    #question-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #e0e0e0;
+      font-size: 0.9rem;
+      resize: none;
+      max-height: 120px;
+      font-family: inherit;
+    }
+
+    #send-btn {
+      background: #7c6af7;
+      border: none;
+      color: white;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.2s;
+      align-self: flex-end;
+    }
+
+    #send-btn:hover { background: #6a58e0; }
+    #send-btn:disabled { background: #333; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>PDF<span>Chat</span></h1>
+    <button id="reset-btn" onclick="resetSession()">↺ New PDF</button>
+  </div>
+
+  <!-- Upload Screen -->
+  <div id="upload-screen">
+    <div class="upload-box" id="drop-zone"
+         onclick="document.getElementById('file-input').click()"
+         ondragover="handleDragOver(event)"
+         ondragleave="handleDragLeave(event)"
+         ondrop="handleDrop(event)">
+      <div class="icon">📄</div>
+      <strong>Drop your PDF here</strong>
+      <p>or click to browse</p>
+    </div>
+    <input type="file" id="file-input" accept=".pdf" onchange="handleFileSelect(event)" />
+    <button id="upload-btn" onclick="uploadPDF()" disabled>Upload & Process</button>
+    <div id="upload-status"></div>
+  </div>
+
+  <!-- Chat Screen -->
+  <div id="chat-screen">
+    <div class="pdf-badge">📄 Chatting with: <span id="pdf-name">document.pdf</span></div>
+    <div id="messages"></div>
+    <div class="input-bar">
+      <textarea id="question-input" rows="1"
+        placeholder="Ask anything about your PDF..."
+        onkeydown="handleKeyDown(event)"
+        oninput="autoResize(this)"></textarea>
+      <button id="send-btn" onclick="sendQuestion()">➤</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let selectedFile = null;
+
+  // ── On page load: check if PDF already ingested ──────────────────────────
+  // CONCEPT: The frontend asks the backend /status on every load.
+  // If a vectorstore already exists on disk, skip upload and go straight to chat.
+  window.onload = async () => {
+    const res = await fetch('/status');
+    const data = await res.json();
+    if (data.ready) showChat('Previously loaded document');
+  };
+
+  // ── File selection ────────────────────────────────────────────────────────
+  function handleFileSelect(e) {
+    selectedFile = e.target.files[0];
+    if (selectedFile) {
+      document.getElementById('upload-btn').disabled = false;
+      document.getElementById('upload-status').textContent = `Selected: ${selectedFile.name}`;
+    }
+  }
+
+  function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('drop-zone').classList.add('dragover');
+  }
+
+  function handleDragLeave() {
+    document.getElementById('drop-zone').classList.remove('dragover');
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('drop-zone').classList.remove('dragover');
+    selectedFile = e.dataTransfer.files[0];
+    if (selectedFile && selectedFile.name.endsWith('.pdf')) {
+      document.getElementById('upload-btn').disabled = false;
+      document.getElementById('upload-status').textContent = `Selected: ${selectedFile.name}`;
+    }
+  }
+
+  // ── Upload PDF ────────────────────────────────────────────────────────────
+  // CONCEPT: FormData
+  // We can't send a file as plain JSON. FormData lets us send binary file
+  // data via multipart/form-data — the same format HTML forms use.
+  async function uploadPDF() {
+    if (!selectedFile) return;
+
+    const btn = document.getElementById('upload-btn');
+    const status = document.getElementById('upload-status');
+
+    btn.disabled = true;
+    status.textContent = '⏳ Uploading and processing... this may take 1-2 minutes';
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const res = await fetch('/upload-pdf', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (data.success) {
+        status.textContent = `✅ Done! ${data.chunks} chunks indexed.`;
+        setTimeout(() => showChat(selectedFile.name), 800);
+      } else {
+        status.textContent = `❌ Error: ${data.error}`;
+        btn.disabled = false;
+      }
+    } catch (err) {
+      status.textContent = '❌ Server error. Is uvicorn running?';
+      btn.disabled = false;
+    }
+  }
+
+  // ── Switch to chat screen ─────────────────────────────────────────────────
+  function showChat(filename) {
+    document.getElementById('upload-screen').style.display = 'none';
+    document.getElementById('chat-screen').style.display = 'flex';
+    document.getElementById('pdf-name').textContent = filename;
+    addMessage('ai', '👋 PDF loaded! Ask me anything about it.');
+  }
+
+  // ── Send question ─────────────────────────────────────────────────────────
+  async function sendQuestion() {
+    const input = document.getElementById('question-input');
+    const question = input.value.trim();
+    if (!question) return;
+
+    addMessage('user', question);
+    input.value = '';
+    autoResize(input);
+
+    const typing = addMessage('ai', 'Thinking...', 'typing');
+    document.getElementById('send-btn').disabled = true;
+
+    // CONCEPT: FormData for text fields
+    // FastAPI expects Form(...) fields as multipart form data, not JSON.
+    const formData = new FormData();
+    formData.append('question', question);
+
+    try {
+      const res = await fetch('/ask', { method: 'POST', body: formData });
+      const data = await res.json();
+      typing.remove();
+      addMessage('ai', data.answer || data.result || 'No answer returned.');
+    } catch (err) {
+      typing.remove();
+      addMessage('ai', '❌ Could not reach the server.');
+    }
+
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('messages').scrollTop = 9999;
+  }
+
+  // ── Reset session ─────────────────────────────────────────────────────────
+  async function resetSession() {
+    await fetch('/reset', { method: 'POST' });
+    document.getElementById('chat-screen').style.display = 'none';
+    document.getElementById('upload-screen').style.display = 'flex';
+    document.getElementById('messages').innerHTML = '';
+    document.getElementById('upload-status').textContent = '';
+    document.getElementById('upload-btn').disabled = true;
+    selectedFile = null;
+  }
+
+  // ── UI helpers ────────────────────────────────────────────────────────────
+  function addMessage(role, text, extraClass = '') {
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = `message ${role} ${extraClass}`;
+    div.innerHTML = `
+      <div class="avatar">${role === 'user' ? 'You' : 'AI'}</div>
+      <div class="bubble">${text}</div>
+    `;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  function handleKeyDown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendQuestion();
+    }
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+</script>
+</body>
+</html>
